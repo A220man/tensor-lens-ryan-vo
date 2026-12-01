@@ -118,3 +118,55 @@ def test_solve_optimal_chunk_size_on_16gb_gpu(sample_70b_model, t4_16gb_hardware
     # With 16GB VRAM, layers per chunk should be significantly higher than 1
     assert plan_t4["layers_per_chunk"] > 1
     assert plan_t4["total_vram_mb"] <= (t4_16gb_hardware.vram_gb * 1024.0)
+
+
+def test_solve_optimal_chunk_size_edge_case_insufficient_vram():
+    """Verify solver handles case where even 1 layer doesn't fit gracefully."""
+    from app.models.entities import ModelSpecRecord, HardwareProfileRecord
+    from app.services.memory_planner import MemoryPlanner
+    
+    # Model: 70B transformer
+    model = ModelSpecRecord(
+        id='test-70b',
+        name='Test-70B',
+        family='llama',
+        parameter_count_billion=70.0,
+        hidden_dim=8192,
+        num_layers=80,
+        num_heads=64,
+        num_kv_heads=8,
+        vocab_size=32000,
+        max_seq_length=4096,
+        intermediate_dim=28672,
+        default_dtype='bfloat16',
+    )
+    
+    # Hardware with extremely limited VRAM - even 1 layer won't fit
+    hw = HardwareProfileRecord(
+        id='test-tiny',
+        name='Tiny GPU',
+        category='gpu',
+        vram_gb=0.1,  # Only 100MB - far too small for even 1 layer of 70B
+        memory_bandwidth_gbps=128.0,
+        pcie_gen=3,
+        pcie_lanes=16,
+        pcie_bandwidth_gbps=15.75,
+        system_ram_gb=16.0,
+        disk_read_mbps=550.0,
+        compute_tflops_fp16=1e12,
+    )
+    
+    # This should not raise ZeroDivisionError
+    # With the fix, n_layers should be at least 1
+    result = MemoryPlanner.solve_optimal_chunk_size(model, hw, 'fp16', batch_size=1, seq_len=512)
+    
+    # Verify result structure
+    assert 'layers_per_chunk' in result
+    assert 'total_chunks' in result
+    assert 'est_tokens_per_sec' in result
+    # With the max(1, n_layers) fix, layers_per_chunk should be at least 1
+    assert result['layers_per_chunk'] >= 1
+    # total_chunks should be ceil(80/1) = 80
+    assert result['total_chunks'] == 80
+
+
