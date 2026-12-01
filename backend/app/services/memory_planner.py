@@ -136,6 +136,7 @@ class MemoryPlanner:
                 else:
                     hi = mid - 1
             n_layers = best_n
+        n_layers = max(1, n_layers)
 
         param_vram_mb = round(n_layers * per_layer_weights_mb, 2)
         activation_vram_mb = cls.calculate_activation_mb(model, batch_size, seq_len, n_layers)

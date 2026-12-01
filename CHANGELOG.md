@@ -1,8 +1,17 @@
 # Changelog
 
+## 1.11.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.10.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
+
+
+### Fixed
+- MemoryPlanner.solve_optimal_chunk_size(): Added `n_layers = max(1, n_layers)` after binary search to prevent ZeroDivisionError when even 1 layer cannot fit within available VRAM after KV-cache and system reserve deductions.
+- New test: `test_solve_optimal_chunk_size_edge_case_insufficient_vram` validates the edge case handling.
 
 ## 1.9.0 — work-in-progress checkpoint
 
