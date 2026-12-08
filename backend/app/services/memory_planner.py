@@ -112,6 +112,23 @@ class MemoryPlanner:
         Resolves AirLLM user need #44 (More clever batching of layers).
         """
         total_vram_mb = hardware.vram_gb * 1024.0
+        # Handle edge case: model with zero layers
+        if model.num_layers == 0:
+            return {
+                "layers_per_chunk": 0,
+                "total_chunks": 0,
+                "param_vram_mb": 0.0,
+                "activation_vram_mb": 0.0,
+                "kv_cache_vram_mb": 0.0,
+                "total_vram_mb": 0.0,
+                "vram_utilization_percent": 0.0,
+                "est_prefill_sec": 0.0,
+                "est_generation_sec": 0.0,
+                "est_tokens_per_sec": 0.0,
+                "total_model_weights_mb": 0.0,
+                "per_layer_weights_mb": 0.0,
+                "vram_insufficient": True,
+            }
         total_weights_mb, per_layer_weights_mb = cls.calculate_layer_weights_mb(model, quantization)
         kv_cache_mb = cls.calculate_kv_cache_mb(model, batch_size, seq_len, quantization)
 

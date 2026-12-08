@@ -170,3 +170,53 @@ def test_solve_optimal_chunk_size_edge_case_insufficient_vram():
     assert result['total_chunks'] == 80
 
 
+
+
+def test_solve_optimal_chunk_size_zero_layers():
+    """Verify solver handles model with zero layers gracefully."""
+    from app.models.entities import ModelSpecRecord, HardwareProfileRecord
+    from app.services.memory_planner import MemoryPlanner
+    
+    # Model with zero layers
+    model = ModelSpecRecord(
+        id='test-zero-layers',
+        name='Zero-Layer Model',
+        family='test',
+        parameter_count_billion=0.0,
+        hidden_dim=0,
+        num_layers=0,
+        num_heads=64,
+        num_kv_heads=8,
+        vocab_size=100,
+        max_seq_length=4096,
+        intermediate_dim=0,
+        default_dtype='fp16',
+    )
+    
+    # Hardware with ample VRAM
+    hw = HardwareProfileRecord(
+        id='test-gpu',
+        name='Test GPU',
+        category='gpu',
+        vram_gb=24.0,
+        memory_bandwidth_gbps=1000.0,
+        pcie_gen=4,
+        pcie_lanes=16,
+        pcie_bandwidth_gbps=32.0,
+        system_ram_gb=64.0,
+        disk_read_mbps=500.0,
+        compute_tflops_fp16=1e13,
+    )
+    
+    result = MemoryPlanner.solve_optimal_chunk_size(model, hw, 'fp16', batch_size=1, seq_len=512)
+    
+    # Should not raise ZeroDivisionError
+    assert 'layers_per_chunk' in result
+    assert 'total_chunks' in result
+    assert 'vram_insufficient' in result
+    # With zero layers, layers_per_chunk should be 0
+    assert result['layers_per_chunk'] == 0
+    # total_chunks should be 0
+    assert result['total_chunks'] == 0
+    # vram_insufficient flag should be True
+    assert result['vram_insufficient'] is True
