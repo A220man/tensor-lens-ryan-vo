@@ -220,3 +220,34 @@ def test_solve_optimal_chunk_size_zero_layers():
     assert result['total_chunks'] == 0
     # vram_insufficient flag should be True
     assert result['vram_insufficient'] is True
+
+
+def test_calculate_activation_mb_zero_layers_floor():
+    """Verify activation memory has minimum 32MB floor even with 0 layers requested."""
+    from app.models.entities import ModelSpecRecord
+    from app.services.memory_planner import MemoryPlanner
+    
+    model = ModelSpecRecord(
+        id="test-activation-floor",
+        name="Activation Floor Test",
+        family="llama",
+        parameter_count_billion=7.0,
+        hidden_dim=4096,
+        num_layers=2,
+        num_heads=32,
+        num_kv_heads=8,
+        vocab_size=32000,
+        max_seq_length=2048,
+        intermediate_dim=11008,
+        default_dtype="float16",
+    )
+    
+    # Request 0 layers in chunk - should still return minimum 32MB floor
+    result = MemoryPlanner.calculate_activation_mb(
+        model=model, batch_size=1, seq_len=512, layers_in_chunk=0
+    )
+    
+    # The function returns max(32.0, total), so result should be at least 32.0
+    assert result >= 32.0, f"Expected activation memory >= 32.0 MB, got {result}"
+    # Verify it's exactly 32.0 (the floor) when layers_in_chunk=0
+    assert result == 32.0, f"Expected exactly 32.0 MB floor, got {result}"
