@@ -251,3 +251,35 @@ def test_calculate_activation_mb_zero_layers_floor():
     assert result >= 32.0, f"Expected activation memory >= 32.0 MB, got {result}"
     # Verify it's exactly 32.0 (the floor) when layers_in_chunk=0
     assert result == 32.0, f"Expected exactly 32.0 MB floor, got {result}"
+
+
+def test_calculate_activation_mb_one_layer_floor():
+    """Verify activation memory has minimum 32MB floor even with 1 layer and small sequence."""
+    from app.models.entities import ModelSpecRecord
+    from app.services.memory_planner import MemoryPlanner
+    
+    model = ModelSpecRecord(
+        id="test-activation-floor-1layer",
+        name="Activation Floor 1 Layer Test",
+        family="llama",
+        parameter_count_billion=7.0,
+        hidden_dim=4096,
+        num_layers=2,
+        num_heads=32,
+        num_kv_heads=8,
+        vocab_size=32000,
+        max_seq_length=2048,
+        intermediate_dim=11008,
+        default_dtype="float16",
+    )
+    
+    # Request 1 layer in chunk with small seq_len - floor should still apply
+    # since calculated activation memory for small sequences may be < 32 MB
+    result = MemoryPlanner.calculate_activation_mb(
+        model=model, batch_size=1, seq_len=64, layers_in_chunk=1
+    )
+    
+    # The function returns max(32.0, total), so result should be at least 32.0
+    assert result >= 32.0, f"Expected activation memory >= 32.0 MB, got {result}"
+    # Verify it's exactly 32.0 (the floor) when calculated value < 32.0 MB
+    assert result == 32.0, f"Expected exactly 32.0 MB floor, got {result}"
