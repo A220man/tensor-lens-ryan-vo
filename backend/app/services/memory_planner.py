@@ -158,6 +158,7 @@ class MemoryPlanner:
         param_vram_mb = round(n_layers * per_layer_weights_mb, 2)
         activation_vram_mb = cls.calculate_activation_mb(model, batch_size, seq_len, n_layers)
         peak_vram_mb = round(param_vram_mb + activation_vram_mb + kv_cache_mb + GPU_SYSTEM_RESERVE_MB, 2)
+        vram_insufficient = peak_vram_mb > total_vram_mb
         utilization = round((peak_vram_mb / total_vram_mb) * 100.0, 1)
 
         total_chunks = math.ceil(model.num_layers / n_layers)
@@ -194,6 +195,7 @@ class MemoryPlanner:
             "kv_cache_vram_mb": kv_cache_mb,
             "total_vram_mb": peak_vram_mb,
             "vram_utilization_percent": min(100.0, utilization),
+            "vram_insufficient": vram_insufficient,
             "est_prefill_sec": est_prefill_sec,
             "est_generation_sec": est_generation_sec,
             "est_tokens_per_sec": est_tokens_per_sec,
